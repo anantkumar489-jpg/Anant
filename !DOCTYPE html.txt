@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pro Financial Calculator | MBA Project</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+:root{
+    --bg:#f5f7fa;
+    --card:#ffffff;
+    --text:#2c3e50;
+    --primary:#3b82f6;
+    --success:#10b981;
+}
+body.dark{
+    --bg:#0f172a;
+    --card:#1e293b;
+    --text:#f1f5f9;
+    --primary:#6366f1;
+    --success:#22c55e;
+}
+body{
+    font-family:'Segoe UI',sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    margin:0;
+    transition:.3s;
+}
+.container{
+    max-width:950px;
+    margin:30px auto;
+    background:var(--card);
+    padding:25px;
+    border-radius:14px;
+    box-shadow:0 20px 40px rgba(0,0,0,.15);
+}
+h1{text-align:center;}
+.topbar{text-align:right;}
+button{
+    padding:10px 16px;
+    border:none;
+    border-radius:6px;
+    cursor:pointer;
+    margin:5px 3px;
+    background:var(--primary);
+    color:white;
+    transition:.3s;
+}
+button:hover{transform:scale(1.05);}
+input{
+    width:95%;
+    padding:10px;
+    margin:8px 0;
+    border-radius:6px;
+    border:1px solid #ccc;
+}
+.section{display:none;margin-top:20px;}
+.result{margin-top:10px;font-weight:bold;}
+canvas{margin-top:20px;}
+@media(max-width:600px){.container{padding:15px;}}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<div class="topbar">
+<button onclick="toggleMode()">Toggle Dark Mode</button>
+</div>
+
+<h1>Professional Financial Calculator</h1>
+
+<div>
+<button onclick="show('emi')">EMI</button>
+<button onclick="show('npv')">NPV</button>
+<button onclick="show('irr')">IRR</button>
+<button onclick="show('ci')">Compound</button>
+<button onclick="show('compare')">Compare</button>
+<button onclick="show('sip')">SIP vs Lump</button>
+</div>
+
+<!-- EMI -->
+<div id="emi" class="section">
+<h3>EMI Calculator</h3>
+<input type="number" id="loan" placeholder="Loan Amount">
+<input type="number" id="rate" placeholder="Interest Rate (%)">
+<input type="number" id="years" placeholder="Years">
+<button onclick="calculateEMI()">Calculate</button>
+<div class="result" id="emiResult"></div>
+<canvas id="emiChart"></canvas>
+</div>
+
+<!-- NPV -->
+<div id="npv" class="section">
+<h3>NPV</h3>
+<input type="number" id="discount" placeholder="Discount Rate (%)">
+<input type="text" id="cashflows" placeholder="Cash Flows (-50000,15000,20000)">
+<button onclick="calculateNPV()">Calculate</button>
+<div class="result" id="npvResult"></div>
+</div>
+
+<!-- IRR -->
+<div id="irr" class="section">
+<h3>IRR</h3>
+<input type="text" id="irrFlows" placeholder="Cash Flows (-50000,15000,20000)">
+<button onclick="calculateIRR()">Calculate</button>
+<div class="result" id="irrResult"></div>
+</div>
+
+<!-- Compound -->
+<div id="ci" class="section">
+<h3>Compound Interest</h3>
+<input type="number" id="principal" placeholder="Principal">
+<input type="number" id="ciRate" placeholder="Rate (%)">
+<input type="number" id="ciTime" placeholder="Years">
+<button onclick="calculateCI()">Calculate</button>
+<div class="result" id="ciResult"></div>
+</div>
+
+<!-- Compare -->
+<div id="compare" class="section">
+<h3>Investment Comparison</h3>
+<input type="number" id="aPrincipal" placeholder="Investment A Amount">
+<input type="number" id="aRate" placeholder="Investment A Rate (%)">
+<input type="number" id="bPrincipal" placeholder="Investment B Amount">
+<input type="number" id="bRate" placeholder="Investment B Rate (%)">
+<input type="number" id="yearsCompare" placeholder="Years">
+<button onclick="compare()">Compare</button>
+<div class="result" id="compareResult"></div>
+<canvas id="compareChart"></canvas>
+</div>
+
+<!-- SIP -->
+<div id="sip" class="section">
+<h3>SIP vs Lump Sum</h3>
+<input type="number" id="sipAmount" placeholder="Monthly SIP">
+<input type="number" id="sipRate" placeholder="Return (%)">
+<input type="number" id="sipYears" placeholder="Years">
+<input type="number" id="lumpAmount" placeholder="Lump Sum">
+<button onclick="calculateSIP()">Calculate</button>
+<div class="result" id="sipResult"></div>
+<canvas id="sipChart"></canvas>
+</div>
+
+</div>
+
+<script>
+
+let emiChartInstance, compareChartInstance, sipChartInstance;
+
+/* Theme */
+function toggleMode(){
+    document.body.classList.toggle("dark");
+    localStorage.setItem("theme", document.body.classList.contains("dark"));
+}
+if(localStorage.getItem("theme")==="true"){
+    document.body.classList.add("dark");
+}
+
+/* Navigation */
+function show(id){
+    document.querySelectorAll(".section").forEach(s=>s.style.display="none");
+    document.getElementById(id).style.display="block";
+}
+
+/* Helpers */
+function formatCurrency(value){
+    return "₹ " + Number(value).toLocaleString("en-IN",{maximumFractionDigits:2});
+}
+function valid(...v){
+    return v.every(x=>!isNaN(x) && x!==null && x!=="");
+}
+
+/* EMI */
+function calculateEMI(){
+    let P=parseFloat(loan.value);
+    let r=parseFloat(rate.value)/12/100;
+    let n=parseFloat(years.value)*12;
+
+    if(!valid(P,r,n) || r<=0 || n<=0){
+        emiResult.innerHTML="Enter valid positive values";
+        return;
+    }
+
+    let emi=(P*r*Math.pow(1+r,n))/(Math.pow(1+r,n)-1);
+    emiResult.innerHTML="Monthly EMI: "+formatCurrency(emi);
+
+    if(emiChartInstance) emiChartInstance.destroy();
+
+    emiChartInstance=new Chart(document.getElementById("emiChart"),{
+        type:"doughnut",
+        data:{
+            labels:["Principal","Interest"],
+            datasets:[{
+                data:[P,(emi*n-P)],
+                backgroundColor:["#3b82f6","#10b981"]
+            }]
+        },
+        options:{responsive:true}
+    });
+}
+
+/* NPV */
+function calculateNPV(){
+    let r=parseFloat(discount.value)/100;
+    let flows=cashflows.value.split(',').map(Number);
+    if(!valid(r) || flows.some(isNaN)){
+        npvResult.innerHTML="Invalid input";
+        return;
+    }
+    let npv=flows.reduce((a,c,i)=>a+c/Math.pow(1+r,i),0);
+    npvResult.innerHTML="NPV: "+formatCurrency(npv);
+}
+
+/* IRR */
+function calculateIRR(){
+    let flows=irrFlows.value.split(',').map(Number);
+    if(flows.some(isNaN)){
+        irrResult.innerHTML="Invalid input";
+        return;
+    }
+    let irr=0.1;
+    for(let i=0;i<1000;i++){
+        let npv=0,dnpv=0;
+        flows.forEach((cf,j)=>{
+            npv+=cf/Math.pow(1+irr,j);
+            dnpv+=-j*cf/Math.pow(1+irr,j+1);
+        });
+        if(Math.abs(dnpv)<1e-6) break;
+        irr=irr-npv/dnpv;
+    }
+    irrResult.innerHTML="IRR: "+(irr*100).toFixed(2)+"%";
+}
+
+/* Compound */
+function calculateCI(){
+    let P=parseFloat(principal.value);
+    let r=parseFloat(ciRate.value)/100;
+    let t=parseFloat(ciTime.value);
+    if(!valid(P,r,t)){
+        ciResult.innerHTML="Invalid input";
+        return;
+    }
+    let amount=P*Math.pow(1+r,t);
+    ciResult.innerHTML="Future Value: "+formatCurrency(amount);
+}
+
+/* Compare */
+function compare(){
+    let P1=parseFloat(aPrincipal.value);
+    let r1=parseFloat(aRate.value)/100;
+    let P2=parseFloat(bPrincipal.value);
+    let r2=parseFloat(bRate.value)/100;
+    let t=parseFloat(yearsCompare.value);
+
+    if(!valid(P1,r1,P2,r2,t)){
+        compareResult.innerHTML="Invalid input";
+        return;
+    }
+
+    let A=P1*Math.pow(1+r1,t);
+    let B=P2*Math.pow(1+r2,t);
+
+    compareResult.innerHTML=
+        "Investment A: "+formatCurrency(A)+"<br>"+
+        "Investment B: "+formatCurrency(B)+"<br><br>"+
+        "<b>"+(A>B?"Investment A is Better":"Investment B is Better")+"</b>";
+
+    if(compareChartInstance) compareChartInstance.destroy();
+
+    compareChartInstance=new Chart(document.getElementById("compareChart"),{
+        type:"bar",
+        data:{
+            labels:["Investment A","Investment B"],
+            datasets:[{
+                label:"Future Value",
+                data:[A,B],
+                backgroundColor:["#3b82f6","#10b981"]
+            }]
+        },
+        options:{responsive:true}
+    });
+}
+
+/* SIP */
+function calculateSIP(){
+    let P=parseFloat(sipAmount.value);
+    let r=parseFloat(sipRate.value)/12/100;
+    let n=parseFloat(sipYears.value)*12;
+    let lump=parseFloat(lumpAmount.value);
+    let annualRate=parseFloat(sipRate.value)/100;
+    let years=parseFloat(sipYears.value);
+
+    if(!valid(P,r,n,lump)){
+        sipResult.innerHTML="Invalid input";
+        return;
+    }
+
+    let futureSIP=P*((Math.pow(1+r,n)-1)/r)*(1+r);
+    let futureLump=lump*Math.pow(1+annualRate,years);
+
+    sipResult.innerHTML=
+        "SIP Value: "+formatCurrency(futureSIP)+"<br>"+
+        "Lump Sum Value: "+formatCurrency(futureLump);
+
+    if(sipChartInstance) sipChartInstance.destroy();
+
+    sipChartInstance=new Chart(document.getElementById("sipChart"),{
+        type:"bar",
+        data:{
+            labels:["SIP","Lump Sum"],
+            datasets:[{
+                label:"Future Value",
+                data:[futureSIP,futureLump],
+                backgroundColor:["#6366f1","#22c55e"]
+            }]
+        },
+        options:{responsive:true}
+    });
+}
+
+show("emi");
+
+</script>
+
+</body>
+</html>
